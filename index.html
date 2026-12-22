@@ -553,8 +553,8 @@ gal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 txt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 11h16M4 16h10"/></svg>'};
 
 const CRM=false;
-const DEMO=document.documentElement.dataset.modo==='demo';
-const urls={};const src=id=>DEMO?(urls[id]||(window.EXF||{})[id]||''):'/_blob/'+id;
+let DEMO=document.documentElement.dataset.modo==='demo';let NUVEM=false,EU=null,estadoNuvem='';
+const urls={};const src=id=>(DEMO||NUVEM)?(urls[id]||(window.EXF||{})[id]||(NUVEM?'/api/foto/'+encodeURIComponent(id):'')):'/_blob/'+id;
 let COL='',CFGP='';const VP=id=>COL+'/'+id;
 let db=null,assets=null,downloads=null,dict=null,dbOk=null;
 let visitas={},cfg={empresa:'',consultor:'',logoId:'',cor:'#2d6a1f',rodape:''};
@@ -660,7 +660,7 @@ function render(){({talhao:rTalhao,inicio:rInicio,editar:rEditar,ver:rVer,config
 function lista(){return Object.values(visitas).sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.atualizadoEm||0)-(a.atualizadoEm||0))}
 function rInicio(){
   const l=lista();
-  app.innerHTML=`${DEMO?'<div class="warn">Versão de demonstração. O que você anotar fica salvo só neste aparelho.</div>':''}${dbOk===false&&!DEMO?'<div class="warn">Não consegui acessar o armazenamento. Não foi possível guardar os dados neste navegador.</div>':''}
+  app.innerHTML=`${DEMO?'<div class="warn">Versão de demonstração. O que você anotar fica salvo só neste aparelho.</div>':''}${NUVEM&&estadoNuvem==='offline'?'<div class="warn">Sem internet agora. O que você anotar fica guardado neste aparelho e vai para a nuvem quando a conexão voltar.</div>':''}${dbOk===false&&!DEMO?'<div class="warn">Não consegui acessar o armazenamento. Não foi possível guardar os dados neste navegador.</div>':''}
   <div class="hero"><div><h1>Talhões acompanhados</h1><div class="mut">${l.length?grupos().length+' talhão(ões) · '+l.length+' visita(s)':'Nenhuma visita ainda'}</div></div>
   <button class="pri" id="nova">+ Nova visita</button></div>
   ${l.length>3?'<input id="busca" type="search" placeholder="Buscar por cliente, fazenda, talhão ou safra" style="margin-bottom:12px">':''}
@@ -1249,6 +1249,7 @@ async function pdfAcomp(vs){
 /* ---------- configurações ---------- */
 function rConfig(){
   app.innerHTML=`<h1>Configurações</h1><p class="mut" style="margin-top:0">Esses dados aparecem em todos os relatórios.</p>
+  ${NUVEM&&EU?`<div class="card"><h2>Sua conta</h2><p style="margin-top:0">${esc(EU.nome||'')}<br><span class="mut">${esc(EU.email)}</span></p><p class="mut">As visitas ficam salvas na nuvem e aparecem iguais no celular e no computador, para todos da equipe.</p><div class="row"><button id="sair">Sair desta conta</button></div></div>`:''}
   <div class="card"><h2>Sua consultoria</h2><div class="g">
    <div><label for="k-empresa">Nome da consultoria</label><input id="k-empresa" data-g="empresa" value="${esc(cfg.empresa)}"></div>
    <div><label for="k-consultor">Seu nome (vem preenchido em cada visita)</label><input id="k-consultor" data-g="consultor" value="${esc(cfg.consultor)}"></div>
@@ -1258,6 +1259,7 @@ function rConfig(){
   <div class="card"><h2>Logo</h2><div class="row">${true?`<img class="logo-prev" src="${esc(logoSrc())}" alt="Logo atual">`+(cfg.logoId?'':'<span class="mut">Ícone padrão do app. Envie o logo da sua empresa para usar no lugar.</span>'):'<span class="mut">Nenhum logo ainda. Ele vai no canto do relatório e do PDF.</span>'}</div>
   ${assets?`<div class="row" style="margin-top:12px"><label style="margin:0"><span style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--acc);color:#fff;font-weight:500;cursor:pointer">${cfg.logoId?'Trocar logo':'Enviar logo'}</span><input class="hid" type="file" accept="image/png,image/jpeg,image/webp" id="logo"></label>${cfg.logoId?'<button class="ghost danger" id="semlogo">Remover logo</button>':''}<span class="st" id="st"></span></div>`:''}</div>`;
   app.querySelectorAll('[data-g]').forEach(i=>i.oninput=()=>{cfg[i.dataset.g]=i.value;aplicaCor();brand();clearTimeout(tCfg);tCfg=setTimeout(()=>{tCfg=null;salvar(CFGP,cfg)},600)});
+  const sa=$('#sair');if(sa)sa.onclick=()=>confirmar('Sair da conta?','Para ver as visitas de novo, é só entrar com seu e-mail e senha.','Sair',async()=>{try{await fetch('/api/sair',{method:'POST'})}catch(e){}try{indexedDB.deleteDatabase('controle-visita-nuvem');localStorage.removeItem('cv-nuvem-desde')}catch(e){}location.reload()});
   const lg=$('#logo');if(lg)lg.onchange=async()=>{const f=lg.files[0];if(!f)return;st('Enviando logo…');try{const r=await reduz(f,900,'image/png');const a=await assets.upload(r.blob);imgCache[a.id]=r.url;const old=cfg.logoId;cfg.logoId=a.id;await salvar(CFGP,cfg);if(old)try{await assets.delete(old)}catch(e){}brand();rConfig()}catch(e){st('Não consegui enviar o logo. Tente de novo.')}};
   const sl=$('#semlogo');if(sl)sl.onclick=()=>confirmar('Remover o logo?','Os relatórios voltam a usar o ícone padrão do app.','Remover',async()=>{const old=cfg.logoId;cfg.logoId='';await salvar(CFGP,cfg);try{await assets.delete(old)}catch(e){}brand();rConfig()});
 }
@@ -1271,26 +1273,100 @@ addEventListener('keydown',e=>{if(e.key==='Escape')fechaDlg()});
 
 
 /* ---------- modo demonstração: guarda tudo só neste aparelho ---------- */
-async function criaLocal(){
+async function criaLocal(nomeBanco='controle-visita-demo',gancho=null){
   let idb=null;
-  try{idb=await new Promise((ok,no)=>{const r=indexedDB.open('controle-visita-demo',1);r.onupgradeneeded=()=>{r.result.createObjectStore('docs');r.result.createObjectStore('blobs')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}catch(e){idb=null}
+  try{idb=await new Promise((ok,no)=>{const r=indexedDB.open(nomeBanco,1);r.onupgradeneeded=()=>{r.result.createObjectStore('docs');r.result.createObjectStore('blobs');r.result.createObjectStore('fila')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}catch(e){idb=null}
   const mem={docs:{},blobs:{}};
   const op=(st,fn)=>idb?new Promise((ok,no)=>{const t=idb.transaction(st,'readwrite');const q=fn(t.objectStore(st));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)}):Promise.resolve();
-  const tudo=async st=>{if(!idb)return Object.entries(mem[st]);return await new Promise(ok=>{const out=[];const t=idb.transaction(st);const c=t.objectStore(st).openCursor();c.onsuccess=()=>{const k=c.result;if(k){out.push([k.key,k.value]);k.continue()}else ok(out)};c.onerror=()=>ok(out)})};
+  const tudo=async st=>{if(!idb)return Object.entries(mem[st]||{});return await new Promise(ok=>{const out=[];const t=idb.transaction(st);const c=t.objectStore(st).openCursor();c.onsuccess=()=>{const k=c.result;if(k){out.push([k.key,k.value]);k.continue()}else ok(out)};c.onerror=()=>ok(out)})};
   const docs={};for(const[k,v]of await tudo('docs'))docs[k]=v;
   for(const[k,b]of await tudo('blobs'))urls[k]=URL.createObjectURL(b);
   const subs=new Set();const avisa=()=>setTimeout(()=>subs.forEach(f=>f()),0);
   const snap=p=>({exists:p in docs,data:()=>JSON.parse(JSON.stringify(docs[p]??null))});
   const filhos=c=>Object.keys(docs).filter(k=>k.startsWith(c+'/')&&!k.slice(c.length+1).includes('/')).map(k=>({id:k.split('/').pop(),data:()=>JSON.parse(JSON.stringify(docs[k]))}));
-  const db={doc:p=>({get:async()=>snap(p),set:async o=>{docs[p]=JSON.parse(JSON.stringify(o));mem.docs[p]=docs[p];await op('docs',s=>s.put(docs[p],p)).catch(()=>{});avisa()},
-      delete:async()=>{delete docs[p];delete mem.docs[p];await op('docs',s=>s.delete(p)).catch(()=>{});avisa()},
+  const db={doc:p=>({get:async()=>snap(p),set:async o=>{docs[p]=JSON.parse(JSON.stringify(o));mem.docs[p]=docs[p];await op('docs',s=>s.put(docs[p],p)).catch(()=>{});if(gancho)await gancho.doc(p,docs[p]);avisa()},
+      delete:async()=>{delete docs[p];delete mem.docs[p];await op('docs',s=>s.delete(p)).catch(()=>{});if(gancho)await gancho.doc(p,null);avisa()},
       onSnapshot:(cb)=>{const f=()=>cb(snap(p));subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}}),
     collection:c=>({get:async()=>({docs:filhos(c)}),onSnapshot:(cb)=>{const f=()=>cb({docs:filhos(c),metadata:{fromCache:false}});subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}})};
-  const assets={upload:async b=>{const id=uid('f');mem.blobs[id]=b;await op('blobs',s=>s.put(b,id)).catch(()=>{});urls[id]=URL.createObjectURL(b);return{id,url:urls[id]}},
+  const assets={upload:async b=>{const id=uid('f');mem.blobs[id]=b;await op('blobs',s=>s.put(b,id)).catch(()=>{});urls[id]=URL.createObjectURL(b);if(gancho)await gancho.foto(id,b);return{id,url:urls[id]}},
     delete:async id=>{delete mem.blobs[id];await op('blobs',s=>s.delete(id)).catch(()=>{});if(urls[id])URL.revokeObjectURL(urls[id]);delete urls[id]}};
   const downloads={save:async({filename,data})=>{const b=new File([data],filename,{type:'application/pdf'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
   const user={id:async()=>'local',isOwner:async()=>false};
-  return{db,assets,downloads,user,salvaLocal:!!idb};
+  const aplica=async(p,d)=>{if(d===null){delete docs[p];await op('docs',s=>s.delete(p)).catch(()=>{})}else{docs[p]=d;await op('docs',s=>s.put(d,p)).catch(()=>{})}};
+  const fila={todos:()=>tudo('fila'),poe:async(k,v)=>{mem.fila=mem.fila||{};if(!idb)mem.fila[k]=v;await op('fila',s=>s.put(v,k)).catch(()=>{})},
+    tira:async(k,seq)=>{if(!idb){if(mem.fila[k]&&mem.fila[k].seq===seq)delete mem.fila[k];return}await new Promise(ok=>{const t=idb.transaction('fila','readwrite');const st=t.objectStore('fila');const g=st.get(k);g.onsuccess=()=>{if(g.result&&g.result.seq===seq)st.delete(k)};t.oncomplete=ok;t.onerror=ok})}};
+  if(!idb)mem.fila={};
+  return{db,assets,downloads,user,salvaLocal:!!idb,aplica,fila,avisa};
+}
+/* ---------- nuvem: login e sincronização com o servidor do site ---------- */
+async function verificaNuvem(){
+  if(!/^https?:$/.test(location.protocol)||window.self!==window.top)return 'nao';
+  try{const r=await fetch('/api/eu',{cache:'no-store'});if(r.ok){EU=await r.json();return 'sim'}if(r.status===401){const j=await r.json().catch(()=>({}));return j.erro==='entrar'?'entrar':'nao'}return 'nao'}
+  catch(e){try{const c=JSON.parse(localStorage.getItem('cv-nuvem-eu')||'null');if(c){EU=c;return 'sim'}}catch(x){}return 'nao'}
+}
+function telaEntrar(){
+  document.body.classList.add('entrando');
+  let criar=false;
+  const desenha=()=>{app.innerHTML=`<div class="card" style="max-width:420px;margin:24px auto">
+    <h1 style="font-size:28px;margin-top:0">${criar?'Criar conta':'Entrar'}</h1>
+    <p class="mut" style="margin-top:0">${criar?'Use o código de convite que você recebeu.':'Entre com seu e-mail e senha para ver as visitas da equipe.'}</p>
+    <form id="fe">${criar?'<label for="e-nome">Seu nome</label><input id="e-nome" autocomplete="name" required>':''}
+    <label for="e-email">E-mail</label><input id="e-email" type="email" autocomplete="email" required>
+    <label for="e-senha">Senha</label><input id="e-senha" type="password" autocomplete="${criar?'new-password':'current-password'}" minlength="6" required>
+    ${criar?'<label for="e-conv">Código de convite</label><input id="e-conv" autocomplete="off" required>':''}
+    <p class="mut" id="e-msg" role="alert" style="min-height:1.2em"></p>
+    <div class="row"><button class="pri sp" type="submit">${criar?'Criar conta e entrar':'Entrar'}</button></div></form>
+    <p style="margin-bottom:0"><a href="#" id="e-troca" style="color:var(--acc)">${criar?'Já tenho conta':'Criar conta com código de convite'}</a></p></div>`;
+    $('#e-troca').onclick=e=>{e.preventDefault();criar=!criar;desenha()};
+    $('#fe').onsubmit=async e=>{e.preventDefault();const msg=$('#e-msg');msg.textContent='Aguarde…';
+      const corpo={email:$('#e-email').value,senha:$('#e-senha').value};if(criar){corpo.nome=$('#e-nome').value;corpo.convite=$('#e-conv').value}
+      try{const r=await fetch(criar?'/api/criar-conta':'/api/entrar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corpo)});const j=await r.json().catch(()=>({}));
+        if(!r.ok){msg.textContent=j.erro||'Não deu certo. Tente de novo.';return}
+        location.reload()}catch(x){msg.textContent='Sem internet. Tente de novo quando a conexão voltar.'}};
+    $('#e-email').focus()};
+  desenha();
+}
+async function criaNuvem(){
+  let seq=Date.now(),L=null,t=null,rodando=false,denovo=false;
+  const agenda=(ms=700)=>{clearTimeout(t);t=setTimeout(sincroniza,ms)};
+  const gancho={doc:async(p,d)=>{await L.fila.poe('d:'+p,{tipo:'d',p,d,seq:++seq});agenda()},foto:async(id,b)=>{await L.fila.poe('f:'+id,{tipo:'f',id,b,seq:++seq});agenda()}};
+  L=await criaLocal('controle-visita-nuvem',gancho);
+  let desde=0;try{desde=+localStorage.getItem('cv-nuvem-desde')||0}catch(e){}
+  const muda=e=>{if(estadoNuvem!==e){estadoNuvem=e;if(view==='inicio')rInicio()}};
+  async function sincroniza(){
+    if(rodando){denovo=true;return}rodando=true;
+    try{
+      for(const[k,v]of await L.fila.todos()){
+        let r;
+        if(v.tipo==='f')r=await fetch('/api/foto?id='+encodeURIComponent(v.id),{method:'POST',headers:{'content-type':v.b.type||'image/jpeg'},body:v.b});
+        else if(v.d===null)r=await fetch('/api/doc?c='+encodeURIComponent(v.p),{method:'DELETE'});
+        else r=await fetch('/api/doc?c='+encodeURIComponent(v.p),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(v.d)});
+        if(r.status===401){location.reload();return}
+        if(r.status>=500||r.status===429)throw new Error('servidor');
+        await L.fila.tira(k,v.seq);
+      }
+      const pend=new Set((await L.fila.todos()).filter(([k,v])=>v.tipo==='d').map(([k,v])=>v.p));
+      let mudou=false;
+      for(let volta=0;volta<20;volta++){
+        const r=await fetch('/api/docs?desde='+desde,{cache:'no-store'});
+        if(r.status===401){location.reload();return}
+        if(!r.ok)throw new Error('servidor');
+        const j=await r.json();
+        for(const x of j.docs){if(!pend.has(x.c)){await L.aplica(x.c,x.d);mudou=true}desde=Math.max(desde,x.t)}
+        if(j.docs.length<2000)break;
+      }
+      try{localStorage.setItem('cv-nuvem-desde',String(desde))}catch(e){}
+      if(mudou)L.avisa();
+      muda('ok');
+    }catch(e){muda('offline')}
+    finally{rodando=false;if(denovo){denovo=false;agenda(100)}}
+  }
+  setInterval(()=>{if(!document.hidden)sincroniza()},15000);
+  addEventListener('online',()=>agenda(100));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)agenda(100)});
+  await sincroniza();
+  const user={id:async()=>'equipe',isOwner:async()=>false};
+  return{db:L.db,assets:L.assets,downloads:L.downloads,user,salvaLocal:L.salvaLocal};
 }
 /* ---------- início ---------- */
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);const alvo=['config','clientes','gerencial','talhao'].includes(h)?h:h.startsWith('ver-')?'ver':h.startsWith('v-')?'editar':'inicio';if((alvo!==view&&!(alvo==='clientes'&&view==='cliente'))||(cur&&!h.endsWith(cur.id)))rota()});
@@ -1298,7 +1374,11 @@ let primeira=true;
 const timer=setTimeout(()=>{if(dbOk===null){dbOk=false;rInicio()}},10000);
 (async()=>{
   let user=null;
-  if(DEMO){const L=await criaLocal();db=L.db;assets=L.assets;downloads=L.downloads;user=L.user;
+  if(DEMO){const n=await verificaNuvem();
+    if(n==='entrar'){clearTimeout(timer);telaEntrar();return}
+    if(n==='sim'){DEMO=false;NUVEM=true;try{localStorage.setItem('cv-nuvem-eu',JSON.stringify(EU))}catch(e){}}}
+  if(NUVEM){const N=await criaNuvem();db=N.db;assets=N.assets;downloads=N.downloads;user=N.user}
+  else if(DEMO){const L=await criaLocal();db=L.db;assets=L.assets;downloads=L.downloads;user=L.user;
     if(window.self!==window.top||window.__p){for(let i=0;i<8&&!window.__p;i++)await new Promise(r=>setTimeout(r,200));downloads=window.__p?await window.__p.use('downloads').catch(()=>null):null;if(!downloads){document.body.classList.add('sempdf');if(view==='ver'||view==='editar')render()}}
     if(!L.salvaLocal)setTimeout(()=>aviso('Este navegador não deixou guardar dados. Dá para testar, mas o que você anotar some ao fechar.'),800)}
   else{
@@ -1315,6 +1395,7 @@ const timer=setTimeout(()=>{if(dbOk===null){dbOk=false;rInicio()}},10000);
   const meuId=user?await user.id().catch(()=>null):null;
   if(!db||!meuId){dbOk=false;clearTimeout(timer);rInicio();return}
   COL='data/users/'+meuId;CFGP=COL+'/lists/config/geral';
+  if(NUVEM){COL='equipe';CFGP='equipe/config/'+String(EU&&EU.email||'eu').replace(/[^\w-]/g,'-').slice(0,80);if(!cfg.consultor&&EU&&EU.email!=='assistente')cfg.consultor=EU.nome||''}
   // cada pessoa tem as próprias visitas e configuração; o dono traz as visitas antigas uma vez
   try{
     const cs=await db.doc(CFGP).get();
