@@ -640,6 +640,7 @@ function copia(id){return mig(JSON.parse(JSON.stringify(visitas[id])))}
 function ir(v,id){
   if(cur&&tSave){clearTimeout(tSave);tSave=null;salvar(VP(cur.id),cur)}
   pararDitado();
+  if(cur&&cur.id!==id&&vazia(cur)){const vid=cur.id;delete visitas[vid];try{db?.doc(VP(vid)).delete()}catch(e){}}
   view=v;cur=id?copia(id):null;outraCul=false;
   location.hash=v==='inicio'?'':(['config','clientes','gerencial','cliente','talhao'].includes(v)?(v==='cliente'?'clientes':v):(v==='ver'?'ver-':'v-')+id);
   render();scrollTo(0,0);
@@ -695,6 +696,7 @@ function importaHash(){
       if(!visitas[v.id]){visitas[v.id]=v;salvar(VP(v.id),v)}k=chaveG(visitas[v.id])});
     limpa();return k}catch(e){limpa();return null}
 }
+const vazia=v=>!v.exemplo&&!v.fazenda&&!v.cliente&&!(v.talhao||'').trim()&&!(v.conclusao||'').trim()&&!(v.registros||[]).some(r=>(r.texto||'').trim()||(r.fotos||[]).length);
 function fazTeste(){
   const t=Date.now();if(Object.values(visitas).some(v=>v.fazenda==='Fazenda Teste'))return;
   const v={id:uid(),exemplo:true,criadoEm:t,atualizadoEm:t,consultor:cfg.consultor||'',cliente:'Cliente Teste',fazenda:'Fazenda Teste',data:hoje(),safra:'Safra 26/27',talhao:'Talhão 1',cultura:'Soja',local:'',gps:null,
@@ -1330,7 +1332,7 @@ const timer=setTimeout(()=>{if(dbOk===null){dbOk=false;rInicio()}},10000);
     s.docs.forEach(x=>{const o=x.data();novo[o.id||x.id]={...o,id:o.id||x.id}});
     if(cur&&(tSave||saving[VP(cur.id)]||!novo[cur.id]))novo[cur.id]=cur;
     visitas=novo;
-    if(primeira&&DEMO){let jt=null;try{jt=localStorage.getItem('cv-demo-teste')}catch(e){}if(!jt){try{localStorage.setItem('cv-demo-teste','1')}catch(e){}fazTeste()}}
+    if(primeira&&DEMO){let jl=null;try{jl=localStorage.getItem('cv-limpeza-1')}catch(e){}if(!jl){try{localStorage.setItem('cv-limpeza-1','1');localStorage.setItem('cv-demo-teste','1')}catch(e){}Object.values(visitas).filter(v=>(v.exemplo&&v.fazenda==='Fazenda Teste')||vazia(v)).forEach(v=>{delete visitas[v.id];try{db.doc(VP(v.id)).delete()}catch(e){}})}}
     if(primeira&&DEMO){const k=importaHash();if(k){primeira=false;abreTalhao(k);return}}
     if(primeira&&DEMO&&!s.docs.length){let ja=null;try{ja=localStorage.getItem('cv-demo-ex')}catch(e){}if(!ja){try{localStorage.setItem('cv-demo-ex','1')}catch(e){}primeira=false;exemplo(false);rota();return}}
     if(primeira){primeira=false;rota()}else if(view==='inicio')rInicio();
