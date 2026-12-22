@@ -119,6 +119,7 @@ button.on-case{background:#2d6a1f;color:#fff;border-color:#2d6a1f}
 .rep figcaption{font-size:12px;color:#8a8a8a;padding:6px 10px}
 @media(max-width:760px){.rep .rg{grid-template-columns:minmax(0,1fr)}h1{font-size:30px}}
 @media(max-width:520px){.top div{flex-wrap:wrap}.top b{flex:1 0 100%;white-space:normal}.top button{padding-left:0;margin-right:16px}}
+body.entrando .top button{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div class="bar"></div>
@@ -553,7 +554,7 @@ gal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 txt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 11h16M4 16h10"/></svg>'};
 
 const CRM=false;
-let DEMO=document.documentElement.dataset.modo==='demo';let NUVEM=false,EU=null,estadoNuvem='';
+let DEMO=document.documentElement.dataset.modo==='demo';let NUVEM=false,EU=null,estadoNuvem='';let MODO_DEMO=false;try{MODO_DEMO=/^https?:$/.test(location.protocol)&&localStorage.getItem('cv-modo-demo')==='1'}catch(e){}
 const urls={};const src=id=>(DEMO||NUVEM)?(urls[id]||(window.EXF||{})[id]||(NUVEM?'/api/foto/'+encodeURIComponent(id):'')):'/_blob/'+id;
 let COL='',CFGP='';const VP=id=>COL+'/'+id;
 let db=null,assets=null,downloads=null,dict=null,dbOk=null;
@@ -660,13 +661,14 @@ function render(){({talhao:rTalhao,inicio:rInicio,editar:rEditar,ver:rVer,config
 function lista(){return Object.values(visitas).sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.atualizadoEm||0)-(a.atualizadoEm||0))}
 function rInicio(){
   const l=lista();
-  app.innerHTML=`${DEMO?'<div class="warn">Versão de demonstração. O que você anotar fica salvo só neste aparelho.</div>':''}${NUVEM&&estadoNuvem==='offline'?'<div class="warn">Sem internet agora. O que você anotar fica guardado neste aparelho e vai para a nuvem quando a conexão voltar.</div>':''}${dbOk===false&&!DEMO?'<div class="warn">Não consegui acessar o armazenamento. Não foi possível guardar os dados neste navegador.</div>':''}
+  app.innerHTML=`${DEMO?'<div class="warn">Versão de demonstração. O que você anotar fica salvo só neste aparelho.'+(MODO_DEMO?' <a href="#" id="sai-demo" style="color:inherit;font-weight:600">Entrar com minha conta</a>':'')+'</div>':''}${NUVEM&&estadoNuvem==='offline'?'<div class="warn">Sem internet agora. O que você anotar fica guardado neste aparelho e vai para a nuvem quando a conexão voltar.</div>':''}${dbOk===false&&!DEMO?'<div class="warn">Não consegui acessar o armazenamento. Não foi possível guardar os dados neste navegador.</div>':''}
   <div class="hero"><div><h1>Talhões acompanhados</h1><div class="mut">${l.length?grupos().length+' talhão(ões) · '+l.length+' visita(s)':'Nenhuma visita ainda'}</div></div>
   <button class="pri" id="nova">+ Nova visita</button></div>
   ${l.length>3?'<input id="busca" type="search" placeholder="Buscar por cliente, fazenda, talhão ou safra" style="margin-bottom:12px">':''}
   <div class="list" id="lst"></div>
   ${l.length?'<button class="pri" id="nova2" style="width:100%;margin-top:14px;min-height:52px">+ Adicionar nova visita</button>':''}
   ${l.length?'':`<div class="card empty"><h2>Comece sua primeira visita</h2><p class="mut">Toque em “Nova visita”. No talhão, tire a foto e escreva (ou fale) a descrição embaixo. Depois é só gerar o PDF.</p><p class="mut">Quer ver como fica antes? Abra uma visita de exemplo pronta, com fotos, localização e mapa dos pontos.</p><button class="pri" id="exemplo">Ver visita de exemplo</button></div>`}`;
+  const sd=$('#sai-demo');if(sd)sd.onclick=e=>{e.preventDefault();try{localStorage.removeItem('cv-modo-demo')}catch(x){}location.reload()};
   $('#nova').onclick=nova;const n2=$('#nova2');if(n2)n2.onclick=nova;
   const b=$('#busca');if(b){b.value=busca;b.oninput=()=>{busca=b.value;itens()}}
   const ex=$('#exemplo');if(ex)ex.onclick=exemplo;
@@ -1301,11 +1303,12 @@ async function criaLocal(nomeBanco='controle-visita-demo',gancho=null){
 /* ---------- nuvem: login e sincronização com o servidor do site ---------- */
 async function verificaNuvem(){
   if(!/^https?:$/.test(location.protocol)||window.self!==window.top)return 'nao';
+  try{if(localStorage.getItem('cv-modo-demo')==='1')return 'nao'}catch(e){}
   try{const r=await fetch('/api/eu',{cache:'no-store'});if(r.ok){EU=await r.json();return 'sim'}if(r.status===401){const j=await r.json().catch(()=>({}));return j.erro==='entrar'?'entrar':'nao'}return 'nao'}
   catch(e){try{const c=JSON.parse(localStorage.getItem('cv-nuvem-eu')||'null');if(c){EU=c;return 'sim'}}catch(x){}return 'nao'}
 }
 function telaEntrar(){
-  document.body.classList.add('entrando');
+  document.body.classList.add('entrando');try{brand()}catch(e){}
   let criar=false;
   const desenha=()=>{app.innerHTML=`<div class="card" style="max-width:420px;margin:24px auto">
     <h1 style="font-size:28px;margin-top:0">${criar?'Criar conta':'Entrar'}</h1>
@@ -1316,7 +1319,9 @@ function telaEntrar(){
     ${criar?'<label for="e-conv">Código de convite</label><input id="e-conv" autocomplete="off" required>':''}
     <p class="mut" id="e-msg" role="alert" style="min-height:1.2em"></p>
     <div class="row"><button class="pri sp" type="submit">${criar?'Criar conta e entrar':'Entrar'}</button></div></form>
-    <p style="margin-bottom:0"><a href="#" id="e-troca" style="color:var(--acc)">${criar?'Já tenho conta':'Criar conta com código de convite'}</a></p></div>`;
+    <p style="margin-bottom:0"><a href="#" id="e-troca" style="color:var(--acc)">${criar?'Já tenho conta':'Criar conta com código de convite'}</a></p></div>
+    <div class="card" style="max-width:420px;margin:0 auto 24px"><h2 style="margin-top:0">Só quer conhecer o app?</h2><p class="mut" style="margin-top:0">Abra a demonstração, com uma fazenda de exemplo. Nela, o que você anotar fica salvo só neste aparelho.</p><div class="row"><button class="sp" id="e-demo">Ver demonstração sem entrar</button></div></div>`;
+    $('#e-demo').onclick=()=>{try{localStorage.setItem('cv-modo-demo','1')}catch(e){}location.reload()};
     $('#e-troca').onclick=e=>{e.preventDefault();criar=!criar;desenha()};
     $('#fe').onsubmit=async e=>{e.preventDefault();const msg=$('#e-msg');msg.textContent='Aguarde…';
       const corpo={email:$('#e-email').value,senha:$('#e-senha').value};if(criar){corpo.nome=$('#e-nome').value;corpo.convite=$('#e-conv').value}
