@@ -48,7 +48,7 @@ const cookieSessao = (token, maxAge) =>
 
 async function quem(req, env) {
   const auth = req.headers.get('authorization') || '';
-  if (env.CHAVE_ASSISTENTE && auth.startsWith('Bearer ') && iguais(auth.slice(7), env.CHAVE_ASSISTENTE))
+  if (env.CHAVE_ASSISTENTE && auth.startsWith('Bearer ') && iguais(auth.slice(7).trim(), String(env.CHAVE_ASSISTENTE).trim()))
     return { email: 'assistente', nome: 'Assistente' };
   const t = cookie(req, 'sessao');
   if (!t || !/^[0-9a-f]{64}$/.test(t)) return null;
