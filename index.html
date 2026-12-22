@@ -75,6 +75,8 @@ h2{font-size:17px;margin:0 0 12px;color:var(--mut);font-weight:700}
 .comp label{margin:0}.comp label span,.comp button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:76px;border-radius:12px;font-weight:700;font-size:14px;text-align:center;padding:6px;width:100%}
 .comp label span{background:var(--acc);color:#fff;cursor:pointer}
 .comp svg{width:24px;height:24px}
+.reg .comp{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px}
+.mais{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;border:2px dashed var(--acc);border-radius:14px;color:var(--acc);font-weight:700}.mais b{font-size:28px;line-height:1}
 button.on{background:#c0392b;color:#fff;border-color:#c0392b}
 .loc{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .rep .reg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -699,6 +701,9 @@ function importaHash(){
       if(!visitas[v.id]){visitas[v.id]=v;salvar(VP(v.id),v)}k=chaveG(visitas[v.id])});
     limpa();return k}catch(e){limpa();return null}
 }
+const DICA_REG='Cada registro tem a sua foto e o seu comentário. Toque no + para abrir o próximo.';
+const regCheio=r=>!!((r.texto||'').trim()||(r.fotos||[]).length);
+const novoReg=()=>({id:uid('r'),texto:'',fotos:[],hora:Date.now(),gps:null});
 const vazia=v=>!v.exemplo&&!v.fazenda&&!v.cliente&&!(v.talhao||'').trim()&&!(v.conclusao||'').trim()&&!(v.registros||[]).some(r=>(r.texto||'').trim()||(r.fotos||[]).length);
 function fazTeste(){
   const t=Date.now();if(Object.values(visitas).some(v=>v.fazenda==='Fazenda Teste'))return;
@@ -737,17 +742,15 @@ function marcaDit(on){document.querySelectorAll('[data-dit]').forEach(b=>{const 
 /* ---------- editor ---------- */
 function rEditar(){
   const v=cur;if(!v)return ir('inicio');
+  v.registros=v.registros.filter(regCheio);
   app.innerHTML=`<div class="row" style="margin-bottom:6px"><button class="ghost" id="voltar">← Talhão</button><span class="st sp" id="st">Salvo</span></div>
   <h1>${esc(v.fazenda||'Nova visita')}</h1>${v.exemplo?'<div class="warn">Visita de exemplo, com dados fictícios. Pode mexer à vontade e excluir quando quiser.</div>':'<p class="mut" style="margin-top:0">Tudo o que você faz é salvo sozinho.</p>'}
   <div class="card"><h2>Dados da visita</h2><div class="g" id="dados"></div>
    <div style="margin-top:14px"><label>Localização da visita</label><div id="loc"></div></div></div>
   <h2 style="margin:22px 0 10px;color:inherit;font-size:20px">Registros de campo</h2>
   <div id="regs"></div>
-  <div class="card"><div class="comp">
-   <label><span>${ICO.cam}Tirar foto</span><input class="hid" type="file" accept="image/*" capture="environment" id="cam"></label>
-   <label><span>${ICO.gal}Da galeria</span><input class="hid" type="file" accept="image/*" multiple id="gal"></label>
-   <button id="sotxt">${ICO.txt}Só texto</button></div>
-   <p class="mut" style="margin:10px 0 0" id="up">Cada foto vira um registro, com a hora e a localização. Escreva a descrição embaixo dela.</p></div>
+  <button class="mais" id="mais"><b aria-hidden="true">+</b>Adicionar registro</button>
+  <p class="mut" style="margin:10px 0 16px" id="up">${DICA_REG}</p>
   ${CRM?`<div class="card"><h2>Recomendações e ações</h2><p class="mut" style="margin-top:-6px">Cada recomendação vira uma ação, com responsável, prazo e situação. Elas aparecem no relatório gerencial.</p><div id="acoes"></div><button id="addacao">+ Adicionar recomendação</button></div>`:""}
   <div class="card"><h2>Conclusão e recomendações</h2><textarea data-key="conc" id="conc" placeholder="Resumo da visita e o que o cliente deve fazer">${esc(v.conclusao)}</textarea><div class="tools">${botaoDit('conc')}</div></div>
   <div class="row" style="margin-bottom:16px"><button class="ghost" id="dup">Duplicar para nova visita</button><button class="ghost danger" id="del">Excluir visita</button></div>
@@ -756,9 +759,7 @@ function rEditar(){
   $('#voltar').onclick=()=>abreTalhao(chaveG(v));
   const cc=$('#conc');cresce(cc);cc.oninput=()=>{v.conclusao=cc.value;cresce(cc);agendar()};
   ligaDit(app);
-  $('#cam').onchange=e=>novasFotos([...e.target.files],e.target);
-  $('#gal').onchange=e=>novasFotos([...e.target.files],e.target);
-  $('#sotxt').onclick=async()=>{const r={id:uid('r'),texto:'',fotos:[],hora:Date.now(),gps:null};v.registros.push(r);rRegs();agendar();focaReg(r.id);const g=await pegaGPS();if(g&&cur===v){r.gps={lat:g.lat,lng:g.lng,acc:g.acc,t:g.t};agendar();metas()}};
+  $('#mais').onclick=()=>{const r=novoReg();v.registros.push(r);rRegs();document.querySelector(`#regs [data-reg="${r.id}"]`)?.scrollIntoView({block:'center',behavior:'smooth'})};
   $('#ver').onclick=()=>ir('ver',v.id);
   $('#pdf').onclick=()=>gerarPDF(v);
   $('#del').onclick=()=>confirmar('Excluir esta visita?','O relatório e as fotos dele serão apagados de vez.','Excluir',async()=>{
@@ -803,21 +804,28 @@ function metas(){const v=cur;if(!v)return;document.querySelectorAll('#regs .reg'
 function focaReg(id){const t=document.querySelector(`textarea[data-key="${id}"]`);if(t){t.scrollIntoView({block:'center'});t.focus({preventScroll:true})}}
 function rRegs(){
   const v=cur,el=$('#regs');if(!el)return;
-  el.innerHTML=v.registros.length?v.registros.map((r,i)=>`<div class="reg">
-   <div class="meta"><b>Registro ${i+1}</b>${r.gps?`<span>Ponto ${i+1}</span>`:''}<span>${esc(fmtHora(r.hora))}</span>${r.gps?`<a href="${mapa(r.gps)}" target="_blank" rel="noopener">${esc(fmtGps(r.gps))}</a>`:''}</div>
-   ${r.fotos.length?`<div class="fs">${r.fotos.map((f,j)=>`<figure><img src="${esc(src(f.id))}" alt="Foto ${j+1} do registro ${i+1}" loading="lazy">${r.gps?`<span class="geo" style="top:auto;bottom:0">Ponto ${i+1} · ${esc(fmtGps(r.gps))}</span>`:''}<button data-xf="${i},${j}" aria-label="Excluir foto">Excluir</button></figure>`).join('')}</div>`:''}
-   <textarea data-key="${esc(r.id)}" data-ri="${i}" placeholder="Descreva o que você está vendo…">${esc(r.texto)}</textarea>
-   <div class="tools">${botaoDit(r.id)}${assets?`<label><span>+ Foto</span><input class="hid" type="file" accept="image/*" data-af="${i}"></label>`:''}
-   ${CRM?`<button data-cs="${i}" class="${r.caso?'on-case':''}" aria-pressed="${r.caso?'true':'false'}">${r.caso?'★ Case':'☆ Case'}</button>`:''}<button data-mv="${i},-1" ${i?'':'disabled'} aria-label="Subir">↑</button><button data-mv="${i},1" ${i<v.registros.length-1?'':'disabled'} aria-label="Descer">↓</button>
-   <button class="danger" data-rr="${i}" style="margin-left:auto">Excluir</button></div></div>`).join(''):'<p class="mut">Nenhum registro ainda. Use os botões abaixo para tirar a primeira foto.</p>';
-  el.querySelectorAll('textarea').forEach(t=>{cresce(t);t.oninput=()=>{v.registros[t.dataset.ri].texto=t.value;cresce(t);agendar()}});
+  if(!v.registros.length)v.registros.push(novoReg());
+  const so=v.registros.length===1;
+  el.innerHTML=v.registros.map((r,i)=>`<div class="reg" data-reg="${esc(r.id)}">
+   <div class="meta"><b>Registro ${i+1}</b>${r.gps?`<span>Ponto ${i+1}</span>`:''}${regCheio(r)?`<span>${esc(fmtHora(r.hora))}</span>`:''}${r.gps?`<a href="${mapa(r.gps)}" target="_blank" rel="noopener">${esc(fmtGps(r.gps))}</a>`:''}</div>
+   ${r.fotos.length?`<div class="fs">${r.fotos.map((f,j)=>`<figure><img src="${esc(src(f.id))}" alt="Foto ${j+1} do registro ${i+1}" loading="lazy">${r.gps?`<span class="geo" style="top:auto;bottom:0">Ponto ${i+1} · ${esc(fmtGps(r.gps))}</span>`:''}<button data-xf="${i},${j}" aria-label="Excluir foto">Excluir</button></figure>`).join('')}</div>`:assets?`<div class="comp">
+    <label><span>${ICO.cam}Tirar foto</span><input class="hid" type="file" accept="image/*" capture="environment" data-nf="${i}"></label>
+    <label><span>${ICO.gal}Da galeria</span><input class="hid" type="file" accept="image/*" multiple data-nf="${i}"></label></div>`:''}
+   <textarea data-key="${esc(r.id)}" data-ri="${i}" aria-label="Comentário do registro ${i+1}" placeholder="Escreva o objetivo ou o comentário deste registro…">${esc(r.texto)}</textarea>
+   <div class="tools">${botaoDit(r.id)}${assets&&r.fotos.length?`<label><span>+ Foto</span><input class="hid" type="file" accept="image/*" data-af="${i}"></label>`:''}
+   ${CRM?`<button data-cs="${i}" class="${r.caso?'on-case':''}" aria-pressed="${r.caso?'true':'false'}">${r.caso?'★ Case':'☆ Case'}</button>`:''}${so?'':`<button data-mv="${i},-1" ${i?'':'disabled'} aria-label="Subir">↑</button><button data-mv="${i},1" ${i<v.registros.length-1?'':'disabled'} aria-label="Descer">↓</button>`}
+   ${so&&!regCheio(r)?'':`<button class="danger" data-rr="${i}" style="margin-left:auto">Excluir</button>`}</div></div>`).join('');
+  el.querySelectorAll('textarea').forEach(t=>{cresce(t);t.oninput=()=>{const r=v.registros[t.dataset.ri],novo=!regCheio(r);r.texto=t.value;cresce(t);if(novo&&regCheio(r))marcaReg(v,r);agendar()}});
   el.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{const r=v.registros[+b.dataset.cs];r.caso=!r.caso;b.classList.toggle('on-case',r.caso);b.textContent=r.caso?'★ Case':'☆ Case';b.setAttribute('aria-pressed',r.caso);agendar()});
   el.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const[i,d]=b.dataset.mv.split(',').map(Number);const a=v.registros;[a[i],a[i+d]]=[a[i+d],a[i]];rRegs();agendar()});
   el.querySelectorAll('[data-rr]').forEach(b=>b.onclick=()=>confirmar('Excluir o registro '+(+b.dataset.rr+1)+'?','A descrição e as fotos dele serão apagadas.','Excluir',async()=>{const[r]=v.registros.splice(+b.dataset.rr,1);rRegs();agendar();for(const f of r.fotos)await apaga(f.id);}));
   el.querySelectorAll('[data-xf]').forEach(b=>b.onclick=()=>confirmar('Excluir esta foto?','A descrição do registro continua.','Excluir',async()=>{const[i,j]=b.dataset.xf.split(',').map(Number);const[f]=v.registros[i].fotos.splice(j,1);rRegs();agendar();await apaga(f.id);}));
+  el.querySelectorAll('[data-nf]').forEach(inp=>inp.onchange=()=>novasFotos([...inp.files],inp,v.registros[+inp.dataset.nf]));
   el.querySelectorAll('[data-af]').forEach(inp=>inp.onchange=()=>fotoNoReg(v.registros[+inp.dataset.af],[...inp.files]));
   ligaDit(el);marcaDit(dict&&dict.active());
 }
+// a hora e a localização valem do momento em que o registro começa a ser preenchido
+async function marcaReg(v,r){r.hora=Date.now();const g=await pegaGPS();if(g&&!r.gps&&cur===v&&v.registros.includes(r)){r.gps={lat:g.lat,lng:g.lng,acc:g.acc,t:g.t};agendar();metas()}}
 function carregaImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>ok(im);im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
 async function reduz(file,max,tipo,q){
   const im=await carregaImg(file);let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
@@ -826,25 +834,29 @@ async function reduz(file,max,tipo,q){
 }
 async function sobe(f){const r=await reduz(f,1600,'image/jpeg',.82);const a=await assets.upload(r.blob);imgCache[a.id]=r.url;return{id:a.id,w:r.w,h:r.h}}
 function msgUp(t){const u=$('#up');if(u)u.textContent=t}
-async function novasFotos(files,inp){
+// a primeira foto entra no registro tocado; cada foto a mais abre o próximo registro
+async function novasFotos(files,inp,alvo){
   const v=cur;if(!files.length||!assets)return;
-  const gp=pegaGPS();let n=0,ultimo=null;
+  const gp=pegaGPS();let n=0,primeiro=null,pos=-1;
   for(const f of files){
     n++;msgUp(`Enviando foto ${n} de ${files.length}…`);
     try{
       const ex=await gpsExif(f);const foto=await sobe(f);
       if(cur!==v)break;
-      const r={id:uid('r'),texto:'',fotos:[foto],hora:f.lastModified&&Math.abs(Date.now()-f.lastModified)<864e5*3?f.lastModified:Date.now(),gps:ex||null};
-      v.registros.push(r);ultimo=r;agendar();rRegs();
+      const hora=f.lastModified&&Math.abs(Date.now()-f.lastModified)<864e5*3?f.lastModified:Date.now();
+      let r=alvo;
+      if(r&&v.registros.includes(r)&&!r.fotos.length){if(!regCheio(r))r.hora=hora;r.fotos.push(foto);r.gps=r.gps||ex||null;pos=v.registros.indexOf(r)}
+      else{r={...novoReg(),fotos:[foto],hora,gps:ex||null};pos=pos<0?v.registros.length:pos+1;v.registros.splice(pos,0,r)}
+      alvo=null;primeiro=primeiro||r;agendar();rRegs();
     }catch(e){msgUp('Não consegui enviar uma das fotos. Tente de novo.');await new Promise(r=>setTimeout(r,1500))}
   }
   if(inp)inp.value='';
-  msgUp('Cada foto vira um registro, com a hora e a localização. Escreva a descrição embaixo dela.');
-  if(ultimo&&cur===v)focaReg(ultimo.id);
+  msgUp(DICA_REG);
+  if(primeiro&&cur===v)focaReg(primeiro.id);
   const g=await gp;
   if(cur!==v)return;
   let mud=false;
-  v.registros.forEach(r=>{if(!r.gps&&g&&r.hora>=Date.now()-6e5){r.gps={lat:g.lat,lng:g.lng,acc:g.acc,t:g.t};mud=true}});
+  v.registros.forEach(r=>{if(!r.gps&&g&&regCheio(r)&&r.hora>=Date.now()-6e5){r.gps={lat:g.lat,lng:g.lng,acc:g.acc,t:g.t};mud=true}});
   if(!v.gps){const pr=g||v.registros.find(r=>r.gps)?.gps;if(pr){v.gps={lat:pr.lat,lng:pr.lng,t:Date.now()};mud=true;rLoc()}}
   if(mud){agendar();metas()}
 }
@@ -1174,7 +1186,7 @@ function rTalhao(){
   <h1>${esc(u.fazenda||'Sem nome de fazenda')}</h1><p class="mut" style="margin-top:0">${esc([u.talhao,u.cultura,u.safra,u.cliente].filter(Boolean).join(' · '))}</p>
   <div class="card"><h2>Visitas em ordem de data</h2><div class="list">${vs.map((v,i)=>{const fs=fotosDe(v),f=fs[0],r0=(v.registros||[]).find(r=>r.texto&&r.texto.trim());
    return`<button class="item" data-id="${esc(v.id)}"><span class="th" style="${f?`background-image:url('${esc(src(f.id))}')`:''}">${f?'':i+1}</span>
-   <span><strong>Visita ${i+1}</strong><span class="mut">${(v.registros||[]).length} registro(s), ${fs.length} foto(s)${r0?' · '+esc(r0.texto.split('\n')[0].slice(0,55))+(r0.texto.length>55?'…':''):''}</span></span><span class="date">${esc(fmtData(v.data))}</span></button>`}).join('')}</div></div>
+   <span><strong>Visita ${i+1}</strong><span class="mut">${(v.registros||[]).filter(regCheio).length} registro(s), ${fs.length} foto(s)${r0?' · '+esc(r0.texto.split('\n')[0].slice(0,55))+(r0.texto.length>55?'…':''):''}</span></span><span class="date">${esc(fmtData(v.data))}</span></button>`}).join('')}</div></div>
   <p class="mut">O PDF do acompanhamento junta todas as visitas deste talhão, em ordem de data, com o mapa de todos os pontos no final.</p>
   <div class="foot"><button id="novaT">+ Nova visita neste talhão</button><button class="pri" id="pdf">PDF do acompanhamento</button></div>`;
   app.querySelectorAll('.item').forEach(b=>b.onclick=()=>ir('editar',b.dataset.id));
@@ -1199,7 +1211,7 @@ async function pdfAcomp(vs){
       const res=(v.conclusao||v.registros.map(r=>r.texto).find(t=>t&&t.trim())||'').split('\n').find(l=>l.trim())||'';
       P.fnt('normal',10);let ls=P.sp(res.replace(/^\s*[-•*]\s+/,''),CW-62);if(ls.length>4){ls=ls.slice(0,4);ls[3]+='...'}const h=Math.max(12,ls.length*P.lh(10)+6);
       P.gar(h);const x0=M+4;d.setFillColor(...A);d.circle(x0,P.y-1.3,2,'F');if(i<vs.length-1){d.setDrawColor(...A);d.setLineWidth(.6);d.line(x0,P.y+1,x0,P.y+h-2)}
-      P.fnt('bold',10.5);P.tx('Visita '+(i+1)+'  ·  '+fmtData(v.data),x0+6,P.y);P.fnt('normal',9,[110,110,110]);P.tx(v.registros.length+' registro(s)',x0+6,P.y+4.5);
+      P.fnt('bold',10.5);P.tx('Visita '+(i+1)+'  ·  '+fmtData(v.data),x0+6,P.y);P.fnt('normal',9,[110,110,110]);P.tx(v.registros.filter(regCheio).length+' registro(s)',x0+6,P.y+4.5);
       P.fnt('normal',10);P.tx(ls,M+62,P.y);P.y+=h});
     P.y+=2;
     // visitas
