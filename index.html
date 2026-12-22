@@ -687,6 +687,14 @@ function nova(){
 }
 const FOTOS_EX=['699d6dd0aee6e5daf8269010519d9709','9d97235c5a9d30e86bc117ce68df4fe7'];
 const apaga=async id=>{if(!FOTOS_EX.includes(id))try{await assets?.delete(id)}catch(e){}};
+function importaHash(){
+  const m=location.hash.match(/^#importar=([A-Za-z0-9_-]+)/);if(!m)return null;
+  const limpa=()=>history.replaceState(null,'',location.pathname+location.search);
+  try{const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))));
+    let k=null;(Array.isArray(j)?j:[j]).forEach(v=>{if(!v||typeof v.id!=='string'||!/^[\w-]{3,40}$/.test(v.id))return;v=mig(v);v.registros.forEach(r=>{r.fotos=r.fotos||[];r.id=r.id||uid('r')});
+      if(!visitas[v.id]){visitas[v.id]=v;salvar(VP(v.id),v)}k=chaveG(visitas[v.id])});
+    limpa();return k}catch(e){limpa();return null}
+}
 function fazTeste(){
   const t=Date.now();if(Object.values(visitas).some(v=>v.fazenda==='Fazenda Teste'))return;
   const v={id:uid(),exemplo:true,criadoEm:t,atualizadoEm:t,consultor:cfg.consultor||'',cliente:'Cliente Teste',fazenda:'Fazenda Teste',data:hoje(),safra:'Safra 26/27',talhao:'Talhão 1',cultura:'Soja',local:'',gps:null,
@@ -1323,6 +1331,7 @@ const timer=setTimeout(()=>{if(dbOk===null){dbOk=false;rInicio()}},10000);
     if(cur&&(tSave||saving[VP(cur.id)]||!novo[cur.id]))novo[cur.id]=cur;
     visitas=novo;
     if(primeira&&DEMO){let jt=null;try{jt=localStorage.getItem('cv-demo-teste')}catch(e){}if(!jt){try{localStorage.setItem('cv-demo-teste','1')}catch(e){}fazTeste()}}
+    if(primeira&&DEMO){const k=importaHash();if(k){primeira=false;abreTalhao(k);return}}
     if(primeira&&DEMO&&!s.docs.length){let ja=null;try{ja=localStorage.getItem('cv-demo-ex')}catch(e){}if(!ja){try{localStorage.setItem('cv-demo-ex','1')}catch(e){}primeira=false;exemplo(false);rota();return}}
     if(primeira){primeira=false;rota()}else if(view==='inicio')rInicio();
   },()=>{clearTimeout(timer);dbOk=false;if(view==='inicio')rInicio()});
