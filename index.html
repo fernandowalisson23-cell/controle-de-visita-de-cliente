@@ -25,7 +25,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 .bar{height:8px;background:var(--acc)}
 .top{background:var(--card);border-bottom:1px solid var(--line)}
 .top div{max-width:1000px;margin:auto;padding:10px 16px;display:flex;gap:4px;align-items:center;overflow-x:auto}.top button{flex:none}
-.top button{padding:0 10px}.top b{white-space:nowrap;flex:none;font-size:18px;margin-right:auto;display:flex;gap:10px;align-items:center}
+.top button{padding:0 10px}.top b{white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;font-size:18px;margin-right:auto;display:flex;gap:10px;align-items:center}.top b>span:last-child,.top b>:not(img):not(svg){overflow:hidden;text-overflow:ellipsis}
 .top img{height:34px;max-width:120px;object-fit:contain}
 main{max-width:1000px;margin:auto;padding:20px 16px 80px}
 h1{font-size:34px;line-height:1.05;margin:8px 0 6px}
@@ -687,7 +687,7 @@ function exemplo(abrir=true){
   const v={id:uid(),exemplo:true,criadoEm:t,atualizadoEm:t,consultor:cfg.consultor||'',cliente:'José',fazenda:'Fazenda Cristalina',data:hoje(),safra:'Safra 26/27',talhao:'Talhão 1',cultura:'Soja',local:'',gps:{lat:-12.54321,lng:-55.71234,t},
   registros:[
    {id:uid('r'),hora:h(40),gps:{lat:-12.54298,lng:-55.7126},fotos:[],texto:'Exemplo fictício. Faixas lado a lado demarcadas com bandeira: Padrão à esquerda e Kaizen à direita, mesma cultivar e mesma data de plantio.'},
-   {id:uid('r'),hora:h(75),gps:{lat:-12.54318,lng:-55.71224},caso:true,fotos:[{id:FOTOS_EX[1],w:1600,h:1204}],texto:'Lado a lado: à esquerda o manejo Padrão e à direita a área com Kaizen.\n\nNo lado Kaizen as plantas apresentam mais folhas e fechamento de entrelinha mais adiantado. Os dois lados estão com boa sanidade.\n- Estádio: V3 a V4'},
+   {id:uid('r'),hora:h(75),gps:{lat:-12.54318,lng:-55.71224},caso:true,fotos:[{id:FOTOS_EX[1],w:1200,h:899}],texto:'Lado a lado: à esquerda o manejo Padrão e à direita a área com Kaizen.\n\nNo lado Kaizen as plantas apresentam mais folhas e fechamento de entrelinha mais adiantado. Os dois lados estão com boa sanidade.\n- Estádio: V3 a V4'},
    {id:uid('r'),hora:h(110),gps:{lat:-12.54356,lng:-55.71187},fotos:[{id:FOTOS_EX[0],w:1600,h:900}],texto:'Visão geral do talhão. Estande uniforme e sanidade boa: folhas verdes, sem sintomas visíveis de doenças e sem dano relevante de pragas.\n- Doenças: sem sintomas visíveis\n- Pragas: sem dano relevante'}],
   conclusao:'Exemplo fictício. Vantagem visual de vigor no lado Kaizen e boa sanidade nos dois tratamentos. Confirmar o resultado com a produtividade, colhendo as faixas separadas.',
   acoes:[{id:uid('a'),texto:'Demarcar as faixas Padrão e Kaizen com bandeira',responsavel:'José',prazo:hoje(),status:'concluida',criadaEm:t,concluidaEm:t},
