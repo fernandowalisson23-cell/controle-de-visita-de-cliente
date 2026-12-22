@@ -63,9 +63,11 @@ const caminhoOk = p => typeof p === 'string' && p.length <= 200 && /^equipe(\/[\
 export async function onRequest({ request: req, env, params }) {
   const rota = (params.rota || []).join('/');
   const m = req.method;
-  if (!env.DB) return erro('sem-banco', 503);
-  await prepara(env.DB);
-  const db = env.DB;
+  // aceita o banco ligado como DB ou BD
+  const db = env.DB || env.BD;
+  if (!db) return erro('sem-banco', 503);
+  await prepara(db);
+  env = { ...env, DB: db };
 
   // ---- contas ----
   if (rota === 'criar-conta' && m === 'POST') {
