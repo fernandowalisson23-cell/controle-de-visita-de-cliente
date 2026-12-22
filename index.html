@@ -664,8 +664,9 @@ function rInicio(){
   <button class="pri" id="nova">+ Nova visita</button></div>
   ${l.length>3?'<input id="busca" type="search" placeholder="Buscar por cliente, fazenda, talhão ou safra" style="margin-bottom:12px">':''}
   <div class="list" id="lst"></div>
+  ${l.length?'<button class="pri" id="nova2" style="width:100%;margin-top:14px;min-height:52px">+ Adicionar nova visita</button>':''}
   ${l.length?'':`<div class="card empty"><h2>Comece sua primeira visita</h2><p class="mut">Toque em “Nova visita”. No talhão, tire a foto e escreva (ou fale) a descrição embaixo. Depois é só gerar o PDF.</p><p class="mut">Quer ver como fica antes? Abra uma visita de exemplo pronta, com fotos, localização e mapa dos pontos.</p><button class="pri" id="exemplo">Ver visita de exemplo</button></div>`}`;
-  $('#nova').onclick=nova;
+  $('#nova').onclick=nova;const n2=$('#nova2');if(n2)n2.onclick=nova;
   const b=$('#busca');if(b){b.value=busca;b.oninput=()=>{busca=b.value;itens()}}
   const ex=$('#exemplo');if(ex)ex.onclick=exemplo;
   itens();
@@ -686,6 +687,12 @@ function nova(){
 }
 const FOTOS_EX=['699d6dd0aee6e5daf8269010519d9709','9d97235c5a9d30e86bc117ce68df4fe7'];
 const apaga=async id=>{if(!FOTOS_EX.includes(id))try{await assets?.delete(id)}catch(e){}};
+function fazTeste(){
+  const t=Date.now();if(Object.values(visitas).some(v=>v.fazenda==='Fazenda Teste'))return;
+  const v={id:uid(),exemplo:true,criadoEm:t,atualizadoEm:t,consultor:cfg.consultor||'',cliente:'Cliente Teste',fazenda:'Fazenda Teste',data:hoje(),safra:'Safra 26/27',talhao:'Talhão 1',cultura:'Soja',local:'',gps:null,
+  registros:[{id:uid('r'),hora:t,gps:null,fotos:[],texto:'Visita de teste. Abra, tire uma foto e escreva a descrição embaixo para ver como fica.'}],conclusao:'',acoes:[]};
+  visitas[v.id]=v;salvar(VP(v.id),v);
+}
 function exemplo(abrir=true){
   const t=Date.now(),h=m=>{const d=new Date();d.setHours(8,0,0,0);return d.getTime()+m*60000};
   const v={id:uid(),exemplo:true,criadoEm:t,atualizadoEm:t,consultor:cfg.consultor||'',cliente:'José',fazenda:'Fazenda Cristalina',data:hoje(),safra:'Safra 26/27',talhao:'Talhão 1',cultura:'Soja',local:'',gps:{lat:-12.54321,lng:-55.71234,t},
@@ -1315,6 +1322,7 @@ const timer=setTimeout(()=>{if(dbOk===null){dbOk=false;rInicio()}},10000);
     s.docs.forEach(x=>{const o=x.data();novo[o.id||x.id]={...o,id:o.id||x.id}});
     if(cur&&(tSave||saving[VP(cur.id)]||!novo[cur.id]))novo[cur.id]=cur;
     visitas=novo;
+    if(primeira&&DEMO){let jt=null;try{jt=localStorage.getItem('cv-demo-teste')}catch(e){}if(!jt){try{localStorage.setItem('cv-demo-teste','1')}catch(e){}fazTeste()}}
     if(primeira&&DEMO&&!s.docs.length){let ja=null;try{ja=localStorage.getItem('cv-demo-ex')}catch(e){}if(!ja){try{localStorage.setItem('cv-demo-ex','1')}catch(e){}primeira=false;exemplo(false);rota();return}}
     if(primeira){primeira=false;rota()}else if(view==='inicio')rInicio();
   },()=>{clearTimeout(timer);dbOk=false;if(view==='inicio')rInicio()});
