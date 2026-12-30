@@ -714,6 +714,14 @@ function fazTeste(){
   registros:[{id:uid('r'),hora:t,gps:null,fotos:[],texto:'Visita de teste. Abra, tire uma foto e escreva a descrição embaixo para ver como fica.'}],conclusao:'',acoes:[]};
   visitas[v.id]=v;salvar(VP(v.id),v);
 }
+// segunda fazenda da demonstração (dados fictícios)
+function exemploMilho(){
+  const d=new Date();d.setDate(d.getDate()-7);d.setHours(9,0,0,0);const t=d.getTime();
+  const v={id:uid(),exemplo:true,criadoEm:t,atualizadoEm:t,consultor:cfg.consultor||'',cliente:'Mariano',fazenda:'Fazenda Lagoa',data:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),safra:'Safra 26/27',talhao:'Talhão 1',cultura:'Milho',local:'',gps:null,
+  registros:[{id:uid('r'),hora:t,gps:null,fotos:[],texto:'O milho apresentou grande porte e boa sanidade.'},
+   {id:uid('r'),hora:t+60000,gps:null,fotos:[],texto:'Na área onde foi aplicado o Kaizen, as plantas mostraram mais enraizamento e mais sanidade em comparação com o padrão da fazenda.'}],conclusao:'',acoes:[]};
+  visitas[v.id]=v;salvar(VP(v.id),v);
+}
 function exemplo(abrir=true){
   const t=Date.now(),h=m=>{const d=new Date();d.setHours(8,0,0,0);return d.getTime()+m*60000};
   const v={id:uid(),exemplo:true,criadoEm:t,atualizadoEm:t,consultor:cfg.consultor||'',cliente:'José',fazenda:'Fazenda Cristalina',data:hoje(),safra:'Safra 26/27',talhao:'Talhão 1',cultura:'Soja',local:'',gps:{lat:-12.54321,lng:-55.71234,t},
@@ -1437,7 +1445,7 @@ const timer=setTimeout(()=>{if(dbOk===null){dbOk=false;rInicio()}},10000);
     visitas=novo;
     if(primeira&&DEMO){let jl=null;try{jl=localStorage.getItem(CHV('cv-limpeza-1'))}catch(e){}if(!jl){try{localStorage.setItem(CHV('cv-limpeza-1'),'1');localStorage.setItem('cv-demo-teste','1')}catch(e){}Object.values(visitas).filter(v=>(v.exemplo&&v.fazenda==='Fazenda Teste')||vazia(v)).forEach(v=>{delete visitas[v.id];try{db.doc(VP(v.id)).delete()}catch(e){}})}}
     if(primeira&&DEMO){const k=importaHash();if(k){primeira=false;abreTalhao(k);return}}
-    if(primeira&&DEMO&&!s.docs.length){let ja=null;try{ja=localStorage.getItem(CHV('cv-demo-ex'))}catch(e){}if(!ja){try{localStorage.setItem(CHV('cv-demo-ex'),'1')}catch(e){}primeira=false;exemplo(false);rota();return}}
+    if(primeira&&DEMO&&!s.docs.length){let ja=null;try{ja=localStorage.getItem(CHV('cv-demo-ex'))}catch(e){}if(!ja){try{localStorage.setItem(CHV('cv-demo-ex'),'1')}catch(e){}primeira=false;exemplo(false);exemploMilho();rota();return}}
     if(primeira){primeira=false;rota()}else if(view==='inicio')rInicio();
   },()=>{clearTimeout(timer);dbOk=false;if(view==='inicio')rInicio()});
 })();
