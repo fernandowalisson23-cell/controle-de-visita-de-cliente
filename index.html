@@ -4,7 +4,7 @@
 <meta name="description" content="Relatório técnico de visita de campo, com fotos, localização e mapa dos pontos.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#2d6a1f">
-<link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="/icone-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 <meta property="og:title" content="Controle de Visita de Cliente"><meta property="og:description" content="Relatório técnico de visita de campo, com fotos, localização e mapa dos pontos.">
 <meta property="og:image" content="https://controle-de-visita-de-cliente.pages.dev/previa.png"><meta property="og:type" content="website"><meta property="og:url" content="https://controle-de-visita-de-cliente.pages.dev/">
 
@@ -557,7 +557,10 @@ gal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 txt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 11h16M4 16h10"/></svg>'};
 
 const CRM=false;
-let DEMO=document.documentElement.dataset.modo==='demo';let NUVEM=false,EU=null,estadoNuvem='';let MODO_DEMO=false;try{MODO_DEMO=/^https?:$/.test(location.protocol)&&localStorage.getItem('cv-modo-demo')==='1'}catch(e){}
+let DEMO=document.documentElement.dataset.modo==='demo';let NUVEM=false,EU=null,estadoNuvem='';
+// link direto da demonstração (/demo ou ?demo): vale só para este endereço, usa um banco próprio no aparelho e não mexe na conta aberta
+const LINK_DEMO=/^https?:$/.test(location.protocol)&&(/^\/demo\/?$/i.test(location.pathname)||new URLSearchParams(location.search).has('demo'));const CHV=k=>LINK_DEMO?k+'-link':k;
+let MODO_DEMO=LINK_DEMO;if(!LINK_DEMO)try{MODO_DEMO=/^https?:$/.test(location.protocol)&&localStorage.getItem('cv-modo-demo')==='1'}catch(e){}
 const urls={};const src=id=>(DEMO||NUVEM)?(urls[id]||(window.EXF||{})[id]||(NUVEM?'/api/foto/'+encodeURIComponent(id):'')):'/_blob/'+id;
 let COL='',CFGP='';const VP=id=>COL+'/'+id;
 let db=null,assets=null,downloads=null,dict=null,dbOk=null;
@@ -671,7 +674,7 @@ function rInicio(){
   <div class="list" id="lst"></div>
   ${l.length?'<button class="pri" id="nova2" style="width:100%;margin-top:14px;min-height:52px">+ Adicionar nova visita</button>':''}
   ${l.length?'':`<div class="card empty"><h2>Comece sua primeira visita</h2><p class="mut">Toque em “Nova visita”. No talhão, tire a foto e escreva (ou fale) a descrição embaixo. Depois é só gerar o PDF.</p><p class="mut">Quer ver como fica antes? Abra uma visita de exemplo pronta, com fotos, localização e mapa dos pontos.</p><button class="pri" id="exemplo">Ver visita de exemplo</button></div>`}`;
-  const sd=$('#sai-demo');if(sd)sd.onclick=e=>{e.preventDefault();try{localStorage.removeItem('cv-modo-demo')}catch(x){}location.reload()};
+  const sd=$('#sai-demo');if(sd)sd.onclick=e=>{e.preventDefault();try{localStorage.removeItem('cv-modo-demo')}catch(x){}if(LINK_DEMO)location.href='/';else location.reload()};
   $('#nova').onclick=nova;const n2=$('#nova2');if(n2)n2.onclick=nova;
   const b=$('#busca');if(b){b.value=busca;b.oninput=()=>{busca=b.value;itens()}}
   const ex=$('#exemplo');if(ex)ex.onclick=exemplo;
@@ -709,6 +712,14 @@ function fazTeste(){
   const t=Date.now();if(Object.values(visitas).some(v=>v.fazenda==='Fazenda Teste'))return;
   const v={id:uid(),exemplo:true,criadoEm:t,atualizadoEm:t,consultor:cfg.consultor||'',cliente:'Cliente Teste',fazenda:'Fazenda Teste',data:hoje(),safra:'Safra 26/27',talhao:'Talhão 1',cultura:'Soja',local:'',gps:null,
   registros:[{id:uid('r'),hora:t,gps:null,fotos:[],texto:'Visita de teste. Abra, tire uma foto e escreva a descrição embaixo para ver como fica.'}],conclusao:'',acoes:[]};
+  visitas[v.id]=v;salvar(VP(v.id),v);
+}
+// segunda fazenda da demonstração (dados fictícios)
+function exemploMilho(){
+  const d=new Date();d.setDate(d.getDate()-7);d.setHours(9,0,0,0);const t=d.getTime();
+  const v={id:uid(),exemplo:true,criadoEm:t,atualizadoEm:t,consultor:cfg.consultor||'',cliente:'Mariano',fazenda:'Fazenda Lagoa',data:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),safra:'Safra 26/27',talhao:'Talhão 1',cultura:'Milho',local:'',gps:null,
+  registros:[{id:uid('r'),hora:t,gps:null,fotos:[],texto:'O milho apresentou grande porte e boa sanidade.'},
+   {id:uid('r'),hora:t+60000,gps:null,fotos:[],texto:'Na área onde foi aplicado o Kaizen, as plantas mostraram mais enraizamento e mais sanidade em comparação com o padrão da fazenda.'}],conclusao:'',acoes:[]};
   visitas[v.id]=v;salvar(VP(v.id),v);
 }
 function exemplo(abrir=true){
@@ -1315,6 +1326,7 @@ async function criaLocal(nomeBanco='controle-visita-demo',gancho=null){
 }
 /* ---------- nuvem: login e sincronização com o servidor do site ---------- */
 async function verificaNuvem(){
+  if(LINK_DEMO)return 'nao';
   if(!/^https?:$/.test(location.protocol)||window.self!==window.top)return 'nao';
   try{if(localStorage.getItem('cv-modo-demo')==='1')return 'nao'}catch(e){}
   try{const r=await fetch('/api/eu',{cache:'no-store'});if(r.ok){EU=await r.json();return 'sim'}if(r.status===401){const j=await r.json().catch(()=>({}));return j.erro==='entrar'?'entrar':'nao'}return 'nao'}
@@ -1396,7 +1408,7 @@ const timer=setTimeout(()=>{if(dbOk===null){dbOk=false;rInicio()}},10000);
     if(n==='entrar'){clearTimeout(timer);telaEntrar();return}
     if(n==='sim'){DEMO=false;NUVEM=true;try{localStorage.setItem('cv-nuvem-eu',JSON.stringify(EU))}catch(e){}}}
   if(NUVEM){const N=await criaNuvem();db=N.db;assets=N.assets;downloads=N.downloads;user=N.user}
-  else if(DEMO){const L=await criaLocal();db=L.db;assets=L.assets;downloads=L.downloads;user=L.user;
+  else if(DEMO){const L=await criaLocal(LINK_DEMO?'controle-visita-demo-link':undefined);db=L.db;assets=L.assets;downloads=L.downloads;user=L.user;
     if(window.self!==window.top||window.__p){for(let i=0;i<8&&!window.__p;i++)await new Promise(r=>setTimeout(r,200));downloads=window.__p?await window.__p.use('downloads').catch(()=>null):null;if(!downloads){document.body.classList.add('sempdf');if(view==='ver'||view==='editar')render()}}
     if(!L.salvaLocal)setTimeout(()=>aviso('Este navegador não deixou guardar dados. Dá para testar, mas o que você anotar some ao fechar.'),800)}
   else{
@@ -1431,9 +1443,9 @@ const timer=setTimeout(()=>{if(dbOk===null){dbOk=false;rInicio()}},10000);
     s.docs.forEach(x=>{const o=x.data();novo[o.id||x.id]={...o,id:o.id||x.id}});
     if(cur&&(tSave||saving[VP(cur.id)]||!novo[cur.id]))novo[cur.id]=cur;
     visitas=novo;
-    if(primeira&&DEMO){let jl=null;try{jl=localStorage.getItem('cv-limpeza-1')}catch(e){}if(!jl){try{localStorage.setItem('cv-limpeza-1','1');localStorage.setItem('cv-demo-teste','1')}catch(e){}Object.values(visitas).filter(v=>(v.exemplo&&v.fazenda==='Fazenda Teste')||vazia(v)).forEach(v=>{delete visitas[v.id];try{db.doc(VP(v.id)).delete()}catch(e){}})}}
+    if(primeira&&DEMO){let jl=null;try{jl=localStorage.getItem(CHV('cv-limpeza-1'))}catch(e){}if(!jl){try{localStorage.setItem(CHV('cv-limpeza-1'),'1');localStorage.setItem('cv-demo-teste','1')}catch(e){}Object.values(visitas).filter(v=>(v.exemplo&&v.fazenda==='Fazenda Teste')||vazia(v)).forEach(v=>{delete visitas[v.id];try{db.doc(VP(v.id)).delete()}catch(e){}})}}
     if(primeira&&DEMO){const k=importaHash();if(k){primeira=false;abreTalhao(k);return}}
-    if(primeira&&DEMO&&!s.docs.length){let ja=null;try{ja=localStorage.getItem('cv-demo-ex')}catch(e){}if(!ja){try{localStorage.setItem('cv-demo-ex','1')}catch(e){}primeira=false;exemplo(false);rota();return}}
+    if(primeira&&DEMO&&!s.docs.length){let ja=null;try{ja=localStorage.getItem(CHV('cv-demo-ex'))}catch(e){}if(!ja){try{localStorage.setItem(CHV('cv-demo-ex'),'1')}catch(e){}primeira=false;exemplo(false);exemploMilho();rota();return}}
     if(primeira){primeira=false;rota()}else if(view==='inicio')rInicio();
   },()=>{clearTimeout(timer);dbOk=false;if(view==='inicio')rInicio()});
 })();
